@@ -36,8 +36,8 @@ jobs:
       - name: Sync frozen environment
         run: uv sync --frozen
 
-      - name: Run release verification (same as local `make verify`)
-        run: make verify
+      - name: Run release verification with full provenance trace (`make verify DEBUG=1`)
+        run: make verify DEBUG=1
 
       - name: Run test coverage (90% core/ floor, same as local `make coverage`)
         run: make coverage

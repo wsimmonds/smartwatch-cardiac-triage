@@ -11,8 +11,8 @@ flowchart LR
     A["1. Sequential Watch Capture<br/>3 contacts: I, III, CR2<br/>(2.5 s Best-SQI, 5.0 s fallback)"] --> B["2. Signal Front-End<br/>42 Hz linear-phase FIR<br/>+ Beat-SQI check"]
     B --> C["3. AsyncWatchNet Ensemble<br/>4 parallel branches -> 768-D fusion<br/>-> 7 clinical output heads"]
     C --> D["4. Conformal Triage<br/>Logit combiner + BER veto<br/>+ Pericarditis safety gate"]
-    D -->|Decided T+ or T-| E["3-Lead Output<br/>(~41-59% stop at 3 leads)"]
-    D -->|Uncertain or mimic ambiguity| F["Optional 4th Contact (CR4)<br/>Adaptive 3-to-4-lead escalation<br/>(~3.4-3.6 leads/patient)"]
+    D -->|Decided T+ or T-| E["3-Lead Output<br/>(~52-55% stop at 3 leads)"]
+    D -->|Uncertain or mimic ambiguity| F["Optional 4th Contact (CR4)<br/>Monotonic 3-to-4-lead step-up<br/>(3.45-3.48 leads/patient)"]
     F --> C
     B -.-> G["LeadPolarityGuardNet<br/>(29k params, advisory<br/>swap/inversion check)"]
 ```
@@ -51,8 +51,8 @@ Each page below is self-contained and verified against `src/asyncwatchnet/`:
 
 1. **[Signal Physics & Adaptive Capture](signal-and-capture.md):** Bipolar watch lead geometry (`I, III, CR2, CR4`), 42 Hz FIR bandwidth harmonization, `2.5 s -> 5.0 s` Best-SQI capture, and Beat-SQI quality floors.
 2. **[Neural Network Architecture](neural-model.md):** Four-branch `AsyncWatchNetClinical` topology, `768-D` fusion, 7 clinical output heads, parameter breakdown, and standalone `LeadPolarityGuardNet`.
-3. **[Clinical Triage, Calibration & Safety](triage-and-calibration.md):** Locked 3-zone Mondrian conformal triage (`T+ / T? / T−`), adaptive `3 -> 4`-lead escalation with SQI fallback, conditional BER veto, pericarditis clearance block, and planned 4-zone (`T++`) stratification.
-4. **[Software Architecture & Reproducibility](software-and-reproducibility.md):** Hexagonal and vertical-slice package layout (`core/` zero-I/O boundary), patient-disjoint split governance, `make verify`, SBOM, and the Evidence Observatory.
+3. **[Clinical Triage, Calibration & Safety](triage-and-calibration.md):** Locked 3-zone Mondrian conformal triage (`T+ / T? / T−`), primary Monotonic `3 -> 4`-lead step-up escalation (plus companion `Regime-A` router) with SQI fallback, conditional BER veto, pericarditis clearance block, and planned 4-zone (`T++`) stratification.
+4. **[Software Architecture & Reproducibility](software-and-reproducibility.md):** Hexagonal and vertical-slice package layout (`core/` zero-I/O boundary), patient-disjoint split governance, `make verify`, SBOM, and the Benchmark & Architecture Explorer.
 
 ---
 

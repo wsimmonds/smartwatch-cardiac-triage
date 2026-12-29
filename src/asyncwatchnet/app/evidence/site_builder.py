@@ -1,12 +1,15 @@
-"""Deterministic static HTML/CSS/JS Evidence Observatory generator (dense technical workbench)."""
+"""Deterministic static HTML/CSS/JS Benchmark & Architecture Explorer generator."""
 
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
 from .ledger import DEFAULT_REPO_SLUG, build_evidence_ledger
+
+_ARCH_HTML_ASSET = Path(__file__).resolve().with_name("architecture.html")
 
 _INDEX_HTML = """<!doctype html>
 <html lang="en">
@@ -14,58 +17,64 @@ _INDEX_HTML = """<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Smartwatch Cardiac Triage · Evidence Observatory</title>
+  <title>Smartwatch Cardiac Triage · Benchmark &amp; Architecture Explorer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1322'/%3E%3Cpath d='M3 17h6l3-7 4 14 4-11 3 4h6' fill='none' stroke='%235cd6ff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
+  <a href="#main-workspace" class="skip-link visually-hidden">Skip to main content</a>
   <div class="shell">
-    <aside class="sidebar" aria-label="Evidence navigation">
+    <aside class="sidebar" aria-label="Explorer controls">
       <div class="brand">
         <div class="brand-row">
           <span class="brand-name">Smartwatch Cardiac Triage</span>
         </div>
-        <div id="sb-sub" class="brand-sub">Evidence Ledger</div>
+        <div class="brand-sub">Benchmark &amp; Architecture Explorer</div>
+        <div id="sb-sub" class="brand-sub"></div>
       </div>
 
       <div class="sb-selectors">
-        <label>Inspect
+        <label for="global-curr">Inspect
           <select id="global-curr"></select>
         </label>
-        <label>Compare vs
+        <label for="global-base">Compare vs
           <select id="global-base"></select>
         </label>
       </div>
 
-      <nav class="nav" role="tablist" aria-label="Views">
-        <button class="nav-btn active" data-view="overview" role="tab" aria-selected="true">Overview</button>
-        <button class="nav-btn" data-view="virtual-trial" role="tab" aria-selected="false">Virtual Trial</button>
-        <button class="nav-btn" data-view="scenarios" role="tab" aria-selected="false">Clinical Scenarios</button>
-        <button class="nav-btn" data-view="trends" role="tab" aria-selected="false">Trends</button>
-        <button class="nav-btn" data-view="adaptive" role="tab" aria-selected="false">Adaptive &amp; Bode</button>
-        <button class="nav-btn" data-view="diff" role="tab" aria-selected="false">Model Diff</button>
-        <button class="nav-btn" data-view="releases" role="tab" aria-selected="false">Model Versions</button>
-      </nav>
+      <div class="nav" role="tablist" aria-label="Explorer views">
+        <button type="button" id="tab-overview" class="nav-btn" data-view="overview" role="tab" aria-selected="true" tabindex="0">Overview</button>
+        <button type="button" id="tab-architecture" class="nav-btn" data-view="architecture" role="tab" aria-selected="false" tabindex="-1">3D Architecture</button>
+        <button type="button" id="tab-virtual-trial" class="nav-btn" data-view="virtual-trial" role="tab" aria-selected="false" tabindex="-1">Virtual Trial</button>
+        <button type="button" id="tab-scenarios" class="nav-btn" data-view="scenarios" role="tab" aria-selected="false" tabindex="-1">Clinical Scenarios</button>
+        <button type="button" id="tab-trends" class="nav-btn" data-view="trends" role="tab" aria-selected="false" tabindex="-1">Trends</button>
+        <button type="button" id="tab-adaptive" class="nav-btn" data-view="adaptive" role="tab" aria-selected="false" tabindex="-1">Adaptive &amp; Bode</button>
+        <button type="button" id="tab-diff" class="nav-btn" data-view="diff" role="tab" aria-selected="false" tabindex="-1">Model Diff</button>
+        <button type="button" id="tab-releases" class="nav-btn" data-view="releases" role="tab" aria-selected="false" tabindex="-1">Model Versions</button>
+      </div>
 
       <div class="sb-footer">
         <a id="sb-repo-link" href="https://github.com/wsimmonds/smartwatch-cardiac-triage" target="_blank" rel="noopener">GitHub Repo &amp; Docs ↗</a>
         <a id="sb-release-link" href="https://github.com/wsimmonds/smartwatch-cardiac-triage/releases" target="_blank" rel="noopener">GitHub Releases ↗</a>
+        <a href="architecture.html" target="_blank" rel="noopener">3D Architecture (Full Screen) ↗</a>
         <a href="data/evidence.json" download>evidence.json ↓</a>
-        <div class="disclaimer">Statistical monitoring &amp; evolution dashboard only (not product documentation). Pre-clinical research; not cleared for clinical diagnosis.</div>
+        <div class="disclaimer">Interactive benchmark &amp; 3D neural-architecture explorer for retrospective pre-clinical research (not cleared for clinical diagnosis).</div>
       </div>
     </aside>
 
-    <main class="main">
+    <main id="main-workspace" class="main" tabindex="-1">
       <!-- VIEW 1: OVERVIEW -->
-      <section id="view-overview" class="view active" role="tabpanel">
+      <section id="view-overview" class="view" role="tabpanel" aria-labelledby="tab-overview">
         <header class="view-head">
           <div>
             <h1 id="ov-title">Release Overview</h1>
             <div id="ov-meta" class="meta"></div>
           </div>
+          <button type="button" id="btn-jump-arch" class="action-pill">Explore 3D Neural Network →</button>
         </header>
 
         <div class="intro-strip">
-          <strong>Longitudinal Model-Evolution Observatory:</strong> Automated benchmark monitoring tracking <strong>AsyncWatchNet</strong> across internal model iterations (<code>v2.0 → latest</code>). This site is a statistical tracking &amp; evidence ledger — not product documentation. For project overview, architecture, limitations, and reproduction guides, see the <a href="https://github.com/wsimmonds/smartwatch-cardiac-triage" target="_blank" rel="noopener">AsyncWatchNet GitHub repository ↗</a>.
+          <strong>Benchmark &amp; Architecture Explorer:</strong> Track <strong>AsyncWatchNet</strong> across model checkpoints (<code>v2.0 → latest</code>), inspect the <a href="#architecture">interactive 3D neural network</a> (real PyTorch <code>v4.5</code> layer activations, 7 clinical heads, and 2D Mondrian conformal triage), and compare full-archive and virtual-trial metrics. For documentation and reproduction guides, see the <a href="https://github.com/wsimmonds/smartwatch-cardiac-triage" target="_blank" rel="noopener">AsyncWatchNet GitHub repository ↗</a>.
         </div>
 
         <div class="block">
@@ -164,8 +173,16 @@ _INDEX_HTML = """<!doctype html>
         </div>
       </section>
 
+      <!-- VIEW 1b: INTERACTIVE 3D ARCHITECTURE -->
+      <section id="view-architecture" class="view view-arch" role="tabpanel" aria-labelledby="tab-architecture" hidden>
+        <h1 class="sr-only">Interactive 3D Neural Network Architecture</h1>
+        <div class="arch-frame-wrap">
+          <iframe id="arch-frame" class="arch-frame" title="Interactive 3D AsyncWatchNet Neural Network Architecture Explorer" allow="fullscreen"></iframe>
+        </div>
+      </section>
+
       <!-- VIEW 2: VIRTUAL TRIAL -->
-      <section id="view-virtual-trial" class="view" role="tabpanel">
+      <section id="view-virtual-trial" class="view" role="tabpanel" aria-labelledby="tab-virtual-trial" hidden>
         <header class="view-head">
           <div>
             <h1>Salinas-Matched Virtual Trial</h1>
@@ -206,7 +223,7 @@ _INDEX_HTML = """<!doctype html>
       </section>
 
       <!-- VIEW 2b: CLINICAL SCENARIOS -->
-      <section id="view-scenarios" class="view" role="tabpanel">
+      <section id="view-scenarios" class="view" role="tabpanel" aria-labelledby="tab-scenarios" hidden>
         <header class="view-head">
           <div>
             <h1>Cited Clinical Deployment Scenarios (per 1,000 Patients)</h1>
@@ -268,7 +285,7 @@ _INDEX_HTML = """<!doctype html>
       </section>
 
       <!-- VIEW 3: TRENDS -->
-      <section id="view-trends" class="view" role="tabpanel">
+      <section id="view-trends" class="view" role="tabpanel" aria-labelledby="tab-trends" hidden>
         <header class="view-head">
           <div>
             <h1>Longitudinal Trends</h1>
@@ -337,7 +354,7 @@ _INDEX_HTML = """<!doctype html>
       </section>
 
       <!-- VIEW 4: ADAPTIVE & BODE -->
-      <section id="view-adaptive" class="view" role="tabpanel">
+      <section id="view-adaptive" class="view" role="tabpanel" aria-labelledby="tab-adaptive" hidden>
         <header class="view-head">
           <div>
             <h1>Adaptive 3→4L, Smartwatch Bode &amp; Slabs</h1>
@@ -381,7 +398,7 @@ _INDEX_HTML = """<!doctype html>
       </section>
 
       <!-- VIEW 5: MODEL DIFF -->
-      <section id="view-diff" class="view" role="tabpanel">
+      <section id="view-diff" class="view" role="tabpanel" aria-labelledby="tab-diff" hidden>
         <header class="view-head">
           <div>
             <h1 id="df-title">Model Diff</h1>
@@ -418,7 +435,7 @@ _INDEX_HTML = """<!doctype html>
       </section>
 
       <!-- VIEW 6: MODEL VERSIONS / PROVENANCE -->
-      <section id="view-releases" class="view" role="tabpanel">
+      <section id="view-releases" class="view" role="tabpanel" aria-labelledby="tab-releases" hidden>
         <header class="view-head">
           <div>
             <h1>Model Version Ledger &amp; Provenance</h1>
@@ -479,6 +496,34 @@ body {
   color: var(--text);
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+.skip-link {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 100;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent);
+  border: 2px solid var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+:where(a:any-link, button, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 .shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; }
 
@@ -504,14 +549,22 @@ select {
 
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav-btn {
+  position: relative;
   appearance: none; border: 0; background: transparent; color: var(--text);
-  text-align: left; padding: 7px 10px; border-radius: 6px; font-size: 13px; font-weight: 500;
-  cursor: pointer;
+  text-align: left; padding: 7px 10px 7px 12px; border-radius: 6px; font-size: 13px; font-weight: 500;
+  min-block-size: 30px; cursor: pointer;
 }
 .nav-btn:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
-.nav-btn.active {
+.nav-btn[aria-selected="true"] {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent); font-weight: 600;
+  color: var(--accent);
+}
+.nav-btn[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 0;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 2px;
 }
 
 .sb-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
@@ -521,8 +574,39 @@ select {
 
 /* Main Workspace */
 .main { padding: 18px 24px 36px; max-width: 1260px; width: 100%; }
-.view { display: none; }
-.view.active { display: block; }
+.main.main-arch { max-width: none; padding: 0; height: 100dvh; overflow: hidden; }
+.view[hidden] { display: none; }
+.action-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.action-pill:hover {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+.arch-frame-wrap {
+  width: 100%;
+  height: 100dvh;
+  min-height: 560px;
+  background: #03060c;
+}
+.arch-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
 
 .view-head {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
@@ -647,7 +731,17 @@ _APP_JS = """(async function () {
   };
 
   // URL hash state sync (survives refresh + supports browser Back/Forward + deep links)
-  const validViews = new Set(["overview", "virtual-trial", "scenarios", "trends", "adaptive", "diff", "releases"]);
+  const validViews = new Set(["overview", "architecture", "virtual-trial", "scenarios", "trends", "adaptive", "diff", "releases"]);
+  const VIEW_TITLES = {
+    overview: "Overview",
+    architecture: "3D Architecture",
+    "virtual-trial": "Virtual Trial",
+    scenarios: "Clinical Scenarios",
+    trends: "Trends",
+    adaptive: "Adaptive & Bode",
+    diff: "Model Diff",
+    releases: "Model Versions",
+  };
   function readHashState() {
     const raw = (window.location.hash || "").replace(/^#/, "");
     const [vPart, qPart] = raw.split("?");
@@ -669,19 +763,49 @@ _APP_JS = """(async function () {
   }
 
   let activeView = "overview";
+  const mainEl = document.getElementById("main-workspace");
+  const archFrame = document.getElementById("arch-frame");
   const navBtns = [...document.querySelectorAll(".nav-btn")];
   const views = [...document.querySelectorAll(".view")];
-  function setView(name, { pushHash = true } = {}) {
+  function setView(name, { pushHash = true, moveFocus = false } = {}) {
     activeView = validViews.has(name) ? name : "overview";
     navBtns.forEach((b) => {
       const on = b.dataset.view === activeView;
-      b.classList.toggle("active", on);
       b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && moveFocus) b.focus();
     });
-    views.forEach((v) => v.classList.toggle("active", v.id === `view-${activeView}`));
+    views.forEach((v) => {
+      v.hidden = v.id !== `view-${activeView}`;
+    });
+    mainEl.classList.toggle("main-arch", activeView === "architecture");
+    document.title = `${VIEW_TITLES[activeView] || "Overview"} · Benchmark & Architecture Explorer`;
+    if (activeView === "architecture" && archFrame) {
+      if (!archFrame.getAttribute("src")) {
+        archFrame.setAttribute("src", "architecture.html");
+      } else {
+        requestAnimationFrame(() => {
+          try { archFrame.contentWindow?.dispatchEvent(new Event("resize")); } catch (_) {}
+        });
+      }
+    }
     if (pushHash) writeHashState(activeView, false);
   }
-  navBtns.forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+  navBtns.forEach((b, idx) => {
+    b.addEventListener("click", () => setView(b.dataset.view));
+    b.addEventListener("keydown", (e) => {
+      let nextIdx = -1;
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") nextIdx = (idx + 1) % navBtns.length;
+      else if (e.key === "ArrowUp" || e.key === "ArrowLeft") nextIdx = (idx - 1 + navBtns.length) % navBtns.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = navBtns.length - 1;
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        setView(navBtns[nextIdx].dataset.view, { moveFocus: true });
+      }
+    });
+  });
+  document.getElementById("btn-jump-arch")?.addEventListener("click", () => setView("architecture"));
 
   function applyHashFromUrl() {
     const st = readHashState();
@@ -1242,7 +1366,7 @@ def build_evidence_site(
     *,
     repo_slug: str = DEFAULT_REPO_SLUG,
 ) -> dict[str, Any]:
-    """Build deterministic static Evidence Observatory files under `out_dir`."""
+    """Build deterministic static Benchmark & Architecture Explorer files under `out_dir`."""
     ledger = build_evidence_ledger(root, repo_slug=repo_slug)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "data").mkdir(parents=True, exist_ok=True)
@@ -1255,6 +1379,7 @@ def build_evidence_site(
     (out_dir / "index.html").write_text(_INDEX_HTML, encoding="utf-8")
     (out_dir / "assets" / "styles.css").write_text(_STYLES_CSS, encoding="utf-8")
     (out_dir / "assets" / "app.js").write_text(_APP_JS, encoding="utf-8")
+    shutil.copyfile(_ARCH_HTML_ASSET, out_dir / "architecture.html")
     return {
         "out_dir": str(out_dir),
         "n_releases": len(ledger["releases"]),

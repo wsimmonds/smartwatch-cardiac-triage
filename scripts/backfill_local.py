@@ -3,7 +3,7 @@
 
 Runs `run_virtual_trial` locally on MPS/CPU against cached cohorts, writes virtual-trial JSONs into
 `artifacts/archive/<tag>/`, optionally caches compact per-model predictions under `.evidence_cache/`,
-and rebuilds the static Evidence Observatory (`_site/`).
+and rebuilds the static Benchmark & Architecture Explorer (`_site/`).
 """
 
 from __future__ import annotations
@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     summary = build_evidence_site(root, root / "_site")
     print(
         f"\n[backfill] Done ({ran} model(s) evaluated locally). "
-        f"Observatory rebuilt: {summary['n_releases']} releases ({', '.join(summary['release_tags'])}) -> {os.path.relpath(summary['out_dir'], root)}"
+        f"Benchmark & Architecture Explorer rebuilt: {summary['n_releases']} releases ({', '.join(summary['release_tags'])}) -> {os.path.relpath(summary['out_dir'], root)}"
     )
     return 0
 

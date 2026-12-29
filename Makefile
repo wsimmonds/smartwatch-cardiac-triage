@@ -67,7 +67,7 @@ INGEST_OVERWRITE_FLAG := $(if $(filter 1 true yes,$(INGEST_OVERWRITE)),--overwri
 
 .PHONY: help verify sbom docs evidence evidence-serve test test-native coverage lint typecheck security licenses \
         ingest ingest-lateral ingest-census \
-        train eval virtual-trial eval-supplement retrain-all \
+        train eval virtual-trial eval-supplement eval-monotonic-stress retrain-all \
         audit wearables \
         pareto baselines ablations \
         recalibrate window-benchmark pull-modal
@@ -82,7 +82,7 @@ help:
 	@echo "    make typecheck       Run Astral ty static type checks across core/ and ports/"
 	@echo "    make security        Run SAST (Ruff S-rules), CVE scan (pip-audit), & license policy check"
 	@echo "    make licenses        Verify all installed dependencies use Apache-2.0-compatible licenses"
-	@echo "    make verify          Verify SHA-256 checksums, SBOM, frozen weights, and all tests"
+	@echo "    make verify [VERBOSE=1|DEBUG=1]  Verify SHA-256, SBOM, doc/number parity, and tests"
 	@echo "    make sbom            Regenerate sbom.cdx.json from uv.lock"
 	@echo "    make docs            Regenerate docs/commands.md from the live CLI registry"
 	@echo ""
@@ -138,6 +138,12 @@ virtual-trial:
 eval-supplement:
 	@mkdir -p "$(CACHE_DIR)" "$(OUT_DIR)"
 	$(RUN_AWN) eval-supplement $(PROVIDER_GPU_ARGS) \
+		--checkpoint "$(WEIGHTS_DIR)/asyncwatchnet_clinical.pt" \
+		--out-dir "$(OUT_DIR)"
+
+eval-monotonic-stress:
+	@mkdir -p "$(CACHE_DIR)" "$(OUT_DIR)"
+	$(RUN_AWN) eval-monotonic-stress --provider local --cache-dir "$(CACHE_DIR)" \
 		--checkpoint "$(WEIGHTS_DIR)/asyncwatchnet_clinical.pt" \
 		--out-dir "$(OUT_DIR)"
 
@@ -232,8 +238,12 @@ ingest-census:
 # Reproducible Verification & Supply Chain
 # =============================================================================
 
+VERBOSE ?= 0
+DEBUG   ?= 0
+VERIFY_FLAGS := $(if $(filter 1 true yes,$(DEBUG)),--debug,$(if $(filter 1 true yes,$(VERBOSE)),--verbose,))
+
 verify:
-	$(UV) run --frozen python scripts/verify_release.py
+	$(UV) run --frozen python scripts/verify_release.py $(VERIFY_FLAGS)
 
 sbom:
 	$(UV) run --frozen python scripts/generate_sbom.py
@@ -247,7 +257,7 @@ evidence:
 	$(UV) run --frozen python scripts/build_evidence_site.py --out-dir _site
 
 evidence-serve: evidence
-	@echo "Serving Evidence Observatory at http://127.0.0.1:$(EVIDENCE_PORT) (Ctrl-C to stop)..."
+	@echo "Serving Benchmark & Architecture Explorer at http://127.0.0.1:$(EVIDENCE_PORT) (Ctrl-C to stop)..."
 	$(UV) run --frozen python -m http.server "$(EVIDENCE_PORT)" --bind 127.0.0.1 --directory _site
 
 test:

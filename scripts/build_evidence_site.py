@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the deterministic static AsyncWatchNet Clinical Evidence Observatory (local preview or GitHub Pages)."""
+"""Build the deterministic static AsyncWatchNet Benchmark & Architecture Explorer (local preview or GitHub Pages)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from asyncwatchnet.app.evidence.ledger import DEFAULT_REPO_SLUG
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Build static Clinical Evidence Observatory from committed JSON artifacts.")
+    p = argparse.ArgumentParser(description="Build static Benchmark & Architecture Explorer from committed JSON artifacts.")
     p.add_argument("--out-dir", default="_site", help="Output directory for generated static site (default: _site).")
     p.add_argument(
         "--repo-slug",
@@ -30,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
         out_dir = root / out_dir
     summary = build_evidence_site(root, out_dir, repo_slug=args.repo_slug)
     print(
-        f"[evidence] Built observatory in '{summary['out_dir']}' "
+        f"[evidence] Built Benchmark & Architecture Explorer in '{summary['out_dir']}' "
         f"({summary['n_releases']} releases: {', '.join(summary['release_tags'])} | "
         f"latest safety gates: {summary['latest_gate_status']})"
     )

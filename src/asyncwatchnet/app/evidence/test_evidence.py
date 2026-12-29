@@ -1,4 +1,4 @@
-"""Behavior-driven unit tests for the Clinical Evidence Observatory ledger, safety gates, and static builder."""
+"""Behavior-driven unit tests for the Benchmark & Architecture Explorer ledger, safety gates, and static builder."""
 
 from __future__ import annotations
 
@@ -181,10 +181,16 @@ def test_build_evidence_site_is_deterministic_and_writes_complete_bundle(tmp_pat
     s2 = build_evidence_site(tmp_path, out2, repo_slug="wsimmonds/smartwatch-cardiac-triage")
 
     assert s1["n_releases"] == 1 and s2["n_releases"] == 1
-    for rel in ("index.html", "assets/styles.css", "assets/app.js", "data/evidence.json"):
+    for rel in ("index.html", "architecture.html", "assets/styles.css", "assets/app.js", "data/evidence.json"):
         p1, p2 = out1 / rel, out2 / rel
         assert p1.is_file() and p2.is_file()
         assert p1.read_bytes() == p2.read_bytes()
+    idx_html = (out1 / "index.html").read_text(encoding="utf-8")
+    assert "Benchmark &amp; Architecture Explorer" in idx_html
+    assert 'id="view-architecture"' in idx_html
+    assert 'href="architecture.html"' in idx_html
+    arch_html = (out1 / "architecture.html").read_text(encoding="utf-8")
+    assert "3D Architecture Explorer" in arch_html
 
 
 def test_clinical_scenarios_conserve_patient_mass_and_compute_uk_response_model() -> None:

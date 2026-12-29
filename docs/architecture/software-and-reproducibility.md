@@ -2,7 +2,7 @@
 
 [← Triage & Calibration](triage-and-calibration.md) · [Architecture Overview](README.md)
 
-The codebase follows a hexagonal (ports and adapters) and vertical-slice layout in which `core/` is strictly zero-I/O and verified by an AST boundary test. All unit tests are co-located beside the modules they verify (`235` passing specs), and release artifacts are protected by SHA-256 checksums, a CycloneDX software bill of materials (SBOM), and a static Evidence Observatory.
+The codebase follows a hexagonal (ports and adapters) and vertical-slice layout in which `core/` is strictly zero-I/O and verified by an AST boundary test. All unit tests are co-located beside the modules they verify (`238` passing specs), and release artifacts are protected by SHA-256 checksums, a CycloneDX software bill of materials (SBOM), and a static Benchmark & Architecture Explorer.
 
 ---
 
@@ -39,7 +39,7 @@ src/asyncwatchnet/
 
 ## 2. Patient-Disjoint Splits & Held-Out Test Governance
 
-Strict anti-leakage boundaries are enforced by `SplitGuard` across all `134,881` held-out hospital ECGs and `276` evaluated wearable participants:
+Strict anti-leakage boundaries are enforced by `SplitGuard` across all `134,881` held-out hospital ECGs and `248` evaluated live wearable participants (`276` total repository subjects across clinical and wearable arms):
 
 | Partition | Cohorts | Allowed Use |
 | :--- | :--- | :--- |
@@ -56,12 +56,12 @@ Strict anti-leakage boundaries are enforced by `SplitGuard` across all `134,881`
 
 | Gate / Artifact | Command / File | What It Verifies |
 | :--- | :--- | :--- |
-| **Offline full check** | `make verify` | Verifies `SHA256SUMS.txt` on frozen weights and JSON artifacts, checks `sbom.cdx.json`, checks doc-to-artifact consistency, and runs all `235` unit tests |
+| **Offline full check** | `make verify` | Verifies `SHA256SUMS.txt` on frozen weights and JSON artifacts, checks `sbom.cdx.json`, checks doc-to-artifact consistency, and runs all `238` unit tests |
 | **Static analysis** | `make lint` | Ruff (`E, F, W, I, B, BLE, C90, SIM, RUF`) across `src/`, `scripts/`, and `notebooks/` |
 | **Type & security checks** | `make typecheck`, `make security` | Static type checking (`ty`) on `core/` and `ports/`, Ruff S-rules, `pip-audit`, and Apache-2.0 license policy |
 | **SBOM & CI workflows** | `sbom.cdx.json`, `.github/workflows/security.yml`, `scorecard.yml`, `codeql.yml` | CycloneDX SBOM from `uv.lock`, CodeQL, OpenSSF Scorecard, and SLSA provenance attestations |
 | **Model promotion** | `scripts/promote_release.py` | Archives prior artifacts under `artifacts/archive/<ver>/`, promotes new weights/JSONs, and regenerates checksums and docs |
-| **Evidence Observatory** | `make evidence`, `.github/workflows/pages.yml` | Deterministically compiles `artifacts/` and `artifacts/archive/*/` into the static GitHub Pages site (`https://wsimmonds.github.io/smartwatch-cardiac-triage/`) |
+| **Benchmark & Architecture Explorer** | `make evidence`, `.github/workflows/pages.yml` | Deterministically compiles `artifacts/`, `artifacts/archive/*/`, and the interactive 3D neural network explorer into the static GitHub Pages site (`https://wsimmonds.github.io/smartwatch-cardiac-triage/`) |
 
 ---
 

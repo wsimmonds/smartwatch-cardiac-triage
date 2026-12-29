@@ -7,11 +7,11 @@
 [![Core Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/wsimmonds/smartwatch-cardiac-triage/badges/core-coverage.json)](https://github.com/wsimmonds/smartwatch-cardiac-triage/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/wsimmonds/smartwatch-cardiac-triage)](https://github.com/wsimmonds/smartwatch-cardiac-triage/releases)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25164134.svg)](https://doi.org/10.5281/zenodo.25164134)
-[![Evidence Observatory](https://img.shields.io/badge/Evidence%20Observatory-GitHub%20Pages-0969da)](https://wsimmonds.github.io/smartwatch-cardiac-triage/)
+[![Benchmark & Architecture Explorer](https://img.shields.io/badge/Benchmark%20%26%20Architecture%20Explorer-GitHub%20Pages-0969da)](https://wsimmonds.github.io/smartwatch-cardiac-triage/)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](pyproject.toml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-Computational research (**AsyncWatchNet**) exploring whether suspected heart attacks could be triaged directly on consumer smartwatches (or future low-cost handheld ECG hardware) in milliseconds, without a cloud server or a 12-lead ECG cart. Track full model evolution (`v2.0 → v4.5`), virtual-trial trends, and cited clinical deployment scenarios on the **[Live Evidence Observatory](https://wsimmonds.github.io/smartwatch-cardiac-triage/)**.
+Computational research (**AsyncWatchNet**) exploring whether suspected heart attacks could be triaged directly on consumer smartwatches (or future low-cost handheld ECG hardware) in milliseconds, without a cloud server or a 12-lead ECG cart. Explore the interactive 3D neural network, full model evolution (`v2.0 → v4.5`), virtual-trial trends, and cited clinical deployment scenarios on the **[Benchmark & Architecture Explorer](https://wsimmonds.github.io/smartwatch-cardiac-triage/)**.
 
 This repository contains retrospective computational research code and simulations, not a clinical tool, medical device, or consumer app. A standard wrist-to-finger smartwatch ECG measures a single voltage difference (Lead I), missing most inferior and anterior heart attacks.
 
@@ -118,8 +118,8 @@ Full technical specifications — verified directly against `src/asyncwatchnet/`
 - **[Architecture Overview](docs/architecture/README.md)** — End-to-end pipeline flowchart, system specs at a glance, and why asynchronous modeling beats synthetic 12-lead reconstruction
 - **[Signal Physics & Adaptive Capture](docs/architecture/signal-and-capture.md)** — Bipolar `[I, III, CR2]` + `CR4` geometry, 42 Hz FIR harmonization, `2.5 s → 5.0 s` Best-SQI capture, and Beat-SQI floors
 - **[Neural Network Architecture](docs/architecture/neural-model.md)** — 4-branch `AsyncWatchNet` topology (`768-D` fusion, 7 clinical heads, exact parameter counts) and standalone `LeadPolarityGuardNet`
-- **[Clinical Triage, Calibration & Safety](docs/architecture/triage-and-calibration.md)** — Locked 3-zone Mondrian conformal triage, Regime-A `3→4L` escalation, Stage-2 BER brake, pericarditis interlock, and planned `T++` 4-zone roadmap
-- **[Software Architecture & Reproducibility](docs/architecture/software-and-reproducibility.md)** — Hexagonal zero-I/O `core/` boundary, Sealed Test Vault splits, `make verify`, SBOM, and Evidence Observatory
+- **[Clinical Triage, Calibration & Safety](docs/architecture/triage-and-calibration.md)** — Locked 3-zone Mondrian conformal triage, Monotonic `3→4`-lead step-up escalation (plus companion `Regime-A` router), conditional BER veto, pericarditis clearance block, and planned `T++` 4-zone roadmap
+- **[Software Architecture & Reproducibility](docs/architecture/software-and-reproducibility.md)** — Hexagonal zero-I/O `core/` boundary, Sealed Test Vault splits, `make verify`, SBOM, and Benchmark & Architecture Explorer
 
 The companion preprint manuscript is being finalized separately.
 

@@ -25,8 +25,8 @@ Every inference emits a single discrete `TriageZone` enum paired with a `TriageR
 Before thresholding, the 7 raw logits pass through three post-processing safeguards calibrated strictly on `DEV-SELECT` and `CONFORMAL-CAL` (never on held-out test cohorts):
 
 1. **Pericarditis-safe logit combiner (`apply_logit_combiner`):**
-   - Adjusts `acute_ste` (`H0`) using confounder heads (`conduction_block`, `lvh_hypertrophy`, `benign_early_repol`) to reduce mimic false alerts.
-   - **Safety constraint:** Weights from `acute_pericarditis` (`H5`) and uncorroborated `prior_scar` (`H2`) are constrained to `>= 0.0` on `H0`, so pericarditis or unverified scar can never suppress an acute ST-elevation alert.
+   - Fits constrained linear head adjustments on `DEV-SELECT` (prior to `CONFORMAL-CAL`), subject to the safety invariant that weights from `acute_pericarditis` (`H5`) and uncorroborated `prior_scar` (`H2`) are constrained to `>= 0.0` so pericarditis or unverified scar can never suppress an acute alert.
+   - **Shipped `v4.5` checkpoint configuration (`artifacts/asyncwatchnet_deveval_report.json`):** Raw logits are retained unmodified across all 3-lead heads (`accepted_head0 = false`, `accepted_head1 = false`) and 4-lead `acute_ste` (`H0`, `accepted_head0 = false`, identity weight `1.0`). The linear combiner is active **only on 4-lead `active_ischemia` (`H1`, `accepted_head1 = true`)**, applying small negative confounder adjustments from `conduction_block` (`-0.02189`) and `lvh_hypertrophy` (`-0.02852`) alongside `0.05366 * H0 + 0.96328 * H1 + 0.00812` (with exact `0.0` weights on `prior_scar`, `benign_early_repol`, and `acute_pericarditis`).
 2. **Conditional BER differential veto (`VetoMode.CONDITIONAL_BER_VETO`):**
    - Separates BER from focal acute ST-elevation myocardial infarction (STEMI) using a one-sided softplus differential score over `H0`, `H1`, and `H4`.
    - **Safety constraint:** A BER veto can downgrade a borderline `T+` alert to `T?` (`BER_VETO_INDET`), but can never clear a patient to `T−`.
@@ -58,13 +58,13 @@ flowchart LR
     G3 -->|Decisive T+ or T-| OUT3["Stop at 3 Leads<br/>Use 3L Conformal Output"]
     G3 -->|Uncertain or mimic ambiguity| S4["Stage 2: Acquire 4th Lead (CR4)<br/>Routed 4L Conformal Profile"]
     S4 --> G4{"4L SQI Gate Passes?"}
-    G4 -->|Yes| OUT4["Use 4-Lead Triage<br/>(Regime-A or Monotonic M1a)"]
+    G4 -->|Yes| OUT4["Use 4-Lead Triage<br/>(Monotonic M1a primary)"]
     G4 -->|No| FB["Fallback to S3<br/>(FALLBACK_S3_AFTER_S4_SQI_FAIL)"]
 ```
 
-- **Two supported escalation policies in `core/triage/routing.py`:**
-  - **Adaptive router (`route_3l_to_4l_regime_a`, checkpoint key `routing_policy_regime_a`):** Escalates when 3-lead probabilities fall in the `DEV-SELECT`-frozen uncertainty band or co-occur with BER, scar, or pericarditis ambiguity. Escalated cases use post-selection calibrated 4-lead thresholds (`conformal_2d_4lead_routed`), averaging `3.41` to `3.59` leads per patient across held-out hospital cohorts.
-  - **Monotonic step-up (`execute_mechanism_m1_tq_stepup`, M1a):** Escalates 3-lead `T?` cases (and `T+` with `p_pericarditis >= 0.10`) to `CR4`, allowing `T? -> T+` upgrades while forbidding a calm 4th contact from downgrading 3-lead suspicion to `T−`.
+- **Two supported escalation policies in `core/triage/routing.py` & `app/evaluation/adaptive_audit.py`:**
+  - **Monotonic `3 -> 4`-lead step-up (`execute_mechanism_m1_tq_stepup`, M1a — primary published policy):** Escalates 3-lead `T?` cases (and `T+` with `p_pericarditis >= 0.10`) to `CR4`, averaging `3.45` to `3.48` leads per patient across all `134,881` held-out hospital ECGs. Allows `T? -> T+` upgrades and clean `T? -> T−` resolution when 4-lead inspection clears ambiguity, while strictly forbidding a calm 4th contact from downgrading 3-lead `T+` suspicion to `T−` (avoiding compound two-stage false-negative risk).
+  - **Threshold-band adaptive router (`route_3l_to_4l_regime_a`, checkpoint key `routing_policy_regime_a` — secondary comparator):** Escalates when 3-lead probabilities fall in the `DEV-SELECT`-frozen uncertainty band or co-occur with BER, scar, or pericarditis ambiguity, using post-selection calibrated 4-lead thresholds (`conformal_2d_4lead_routed`) and averaging `3.41` to `3.59` leads per patient.
 - **Total transition on 4-lead SQI failure (`merge_s3_s4_escalation`):** If `CR4` fails the Beat-SQI gate after a valid 3-lead scan, the state machine falls back cleanly to the 3-lead state (`EscalationOutcome.FALLBACK_S3_AFTER_S4_SQI_FAIL`) rather than discarding valid 3-lead evidence.
 
 ---

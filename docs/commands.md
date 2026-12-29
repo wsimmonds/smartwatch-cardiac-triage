@@ -84,6 +84,7 @@ Training runs calibration automatically; you do not need `make recalibrate` afte
 | Advanced | `make wearables` | - | CPU / GPU | Evaluate the clinical model and LeadPolarityGuardNet on live human smartwatch ECGs (SJLIFE, WatchMyHeart, wECGdb). |
 | Advanced | `make audit` | `asyncwatchnet audit` | H100 | Compare 3-lead to 4-lead escalation strategies (when to ask for a 4th chest contact), full-cohort contingency tables, and TRIPOD+AI fairness checks. |
 | Advanced | `make eval-supplement` | `asyncwatchnet eval-supplement` | H100 | Run extended robustness stress tests: bootstrap 95% confidence intervals, infarct-territory breakdowns, electrode misplacement, and 60 s heart-rate drift. |
+| Advanced | `make eval-monotonic-stress` | `asyncwatchnet eval-monotonic-stress` | L4 | Run Monotonic 3->4-Lead smartwatch/motion/drift stress sweeps and 4-row inference-time safety-gate ablation. |
 
 ### 6. Research Benchmarks & Ablations
 
@@ -110,4 +111,4 @@ make train PROVIDER=gcp GPU=A100 SPOT=1
 | :--- | :---: | :--- |
 | `make pull-modal` | CPU (Modal) | Download completed checkpoints and evaluation JSON artifacts from your Modal Volume into `./artifacts`. |
 
-_Generated automatically from 11 registered CLI commands and 13 Make targets across 6 lifecycle stages._
+_Generated automatically from 12 registered CLI commands and 13 Make targets across 6 lifecycle stages._

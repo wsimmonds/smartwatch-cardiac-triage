@@ -19,12 +19,19 @@ def _load_verify_docs():
 
 
 def _stage_minimal_repo(tmp_path: Path) -> Path:
-    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "architecture").mkdir(parents=True)
+    (tmp_path / "src" / "asyncwatchnet" / "app" / "evidence").mkdir(parents=True)
     (tmp_path / "artifacts").mkdir()
     (tmp_path / "weights").mkdir()
     shutil.copy2(REPO_ROOT / "README.md", tmp_path / "README.md")
-    for doc_name in ("overview.md", "cohorts.md"):
+    for doc_name in ("overview.md", "cohorts.md", "limitations.md"):
         shutil.copy2(REPO_ROOT / "docs" / doc_name, tmp_path / "docs" / doc_name)
+    for arch_name in ("signal-and-capture.md", "neural-model.md", "triage-and-calibration.md"):
+        shutil.copy2(REPO_ROOT / "docs" / "architecture" / arch_name, tmp_path / "docs" / "architecture" / arch_name)
+    shutil.copy2(
+        REPO_ROOT / "src" / "asyncwatchnet" / "app" / "evidence" / "architecture.html",
+        tmp_path / "src" / "asyncwatchnet" / "app" / "evidence" / "architecture.html",
+    )
     for w_name in ("asyncwatchnet_clinical.pt", "asyncwatchnet_polarity_guard.pt"):
         shutil.copy2(REPO_ROOT / "weights" / w_name, tmp_path / "weights" / w_name)
     for art in (REPO_ROOT / "artifacts").glob("*.json"):
@@ -121,7 +128,7 @@ def test_promote_release_updates_docs_archives_old_jsons_and_passes_verify_docs(
 
     # SHA256SUMS.txt regenerated with 10 entries (2 weights + 8 top-level JSONs)
     sums_lines = [ln for ln in (root / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines() if ln.strip()]
-    assert len(sums_lines) == 10
+    assert len(sums_lines) == 11
 
     # All drifted Markdown tables were regenerated to exact verify_docs parity
     errors, _ = vd.verify_all(root, check_commands_doc=False)
@@ -130,4 +137,54 @@ def test_promote_release_updates_docs_archives_old_jsons_and_passes_verify_docs(
     # Re-promoting with the same archive_label must fail loudly unless --force-archive is passed
     with pytest.raises(FileExistsError):
         pr.promote_release(root, weights_dir=cand_w, out_dir=cand_a, archive_label="prev_release", run_missing=False, verify=False)
+
+
+def test_verify_docs_flags_stale_monotonic_stress_and_architecture_invariants(tmp_path: Path) -> None:
+    """verify_docs must catch drifted Monotonic stress numbers, 'four countries' regression, and 'tower' terminology."""
+    vd = _load_verify_docs()
+    root = _stage_minimal_repo(tmp_path)
+
+    cohorts_p = root / "docs" / "cohorts.md"
+    cohorts_p.write_text(
+        cohorts_p.read_text(encoding="utf-8")
+        .replace("three continents", "four countries", 1)
+        .replace("0.77%", "1.93%"),
+        encoding="utf-8",
+    )
+    neural_p = root / "docs" / "architecture" / "neural-model.md"
+    neural_p.write_text(neural_p.read_text(encoding="utf-8").replace("4 encoders", "4 towers", 1), encoding="utf-8")
+
+    errors, _ = vd.verify_all(root, check_commands_doc=False)
+    assert any("four countries" in e for e in errors)
+    assert any("Monotonic summary peric%" in e for e in errors)
+    assert any("Mimic peric M1a%" in e for e in errors)
+    assert any("neural-model.md" in e for e in errors)
+
+
+def test_verify_docs_flags_drifted_specs_limitations_and_explorer_sha(tmp_path: Path) -> None:
+    """verify_docs must catch drifted param counts, DSP/SQI constants, limitations polarity numbers, and explorer SHA."""
+    vd = _load_verify_docs()
+    root = _stage_minimal_repo(tmp_path)
+
+    neural_p = root / "docs" / "architecture" / "neural-model.md"
+    neural_p.write_text(neural_p.read_text(encoding="utf-8").replace("10,870,406", "9,999,999", 1), encoding="utf-8")
+
+    sig_p = root / "docs" / "architecture" / "signal-and-capture.md"
+    sig_p.write_text(sig_p.read_text(encoding="utf-8").replace("0.7167", "0.6500", 1), encoding="utf-8")
+
+    lim_p = root / "docs" / "limitations.md"
+    lim_p.write_text(lim_p.read_text(encoding="utf-8").replace("69.6%", "55.0%", 1), encoding="utf-8")
+
+    arch_p = root / "src" / "asyncwatchnet" / "app" / "evidence" / "architecture.html"
+    arch_p.write_text(
+        arch_p.read_text(encoding="utf-8").replace('sha256_prefix:"0dd614a6fffc"', 'sha256_prefix:"deadbeefcafe"', 1),
+        encoding="utf-8",
+    )
+
+    errors, _ = vd.verify_all(root, check_commands_doc=False)
+    assert any("2-seed ensemble params" in e for e in errors)
+    assert any("3L strip SQI floor" in e for e in errors)
+    assert any("chest hand-swap sens" in e for e in errors)
+    assert any("architecture.html: sha256_prefix=" in e for e in errors)
+
 

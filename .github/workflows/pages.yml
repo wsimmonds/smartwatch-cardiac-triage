@@ -1,4 +1,4 @@
-name: Deploy Clinical Evidence Observatory (GitHub Pages)
+name: Deploy Benchmark & Architecture Explorer (GitHub Pages)
 
 on:
   push:
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Static Evidence Observatory
+    name: Build Static Benchmark & Architecture Explorer
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -40,7 +40,7 @@ jobs:
       - name: Sync frozen environment
         run: uv sync --frozen
 
-      - name: Build static observatory
+      - name: Build static Benchmark & Architecture Explorer
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: uv run --frozen python scripts/build_evidence_site.py --out-dir _site

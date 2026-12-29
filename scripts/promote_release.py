@@ -39,6 +39,7 @@ MODEL_DEPENDENT_ARTIFACTS: tuple[tuple[str, str | None, bool], ...] = (
     ("asyncwatchnet_clinical_validation.json", "eval", True),
     ("asyncwatchnet_manuscript_supplement.json", "eval-supplement", True),
     ("asyncwatchnet_remediation_supplement.json", "audit", True),
+    ("asyncwatchnet_monotonic_stress_and_ablation.json", "eval-monotonic-stress", False),
     ("asyncwatchnet_real_wearable_and_polarity_guard_audit.json", "wearables", False),
 )
 
@@ -149,6 +150,37 @@ def _sweep_auroc(cv: dict[str, Any], task_prefix: str) -> float:
     raise ValueError(f"Sweep task not found: {task_prefix!r}")
 
 
+def _adaptive_arm(suite: dict[str, Any]) -> dict[str, Any]:
+    for key, val in suite.items():
+        if key.startswith("adaptive") and isinstance(val, dict):
+            return val
+    raise ValueError(f"Adaptive key missing in {list(suite.keys())}")
+
+
+def _render_cohorts_monotonic_rows(rem: dict[str, Any], supp: dict[str, Any]) -> list[str]:
+    specs = (
+        ("PTB-XL Fold 10 (Internal, Germany)", "ptbxl_f10", "adaptive_mechanisms_rolling_best_sqi", "acute_h0_auroc"),
+        ("MIMIC-IV-ECG Fold 9 (Internal, unsampled)", "mimic_f9_full", "adaptive_mechanisms_rolling_best_sqi", "acute_h0_auroc"),
+        ("Georgia G12EC \u2014 Primary STE (External)", "georgia_10k", "primary_ste_mechanisms", "acute_h0_auroc"),
+        ("Georgia G12EC \u2014 Territorial Ischemia (External)", "georgia_10k", "territorial_ischemia_mechanisms", "acute_h1_auroc"),
+        ("Chapman\u2013Shaoxing \u2014 Unstaged MI (External)", "chapman_45k", "unstaged_snomed_mi_164865005_mechanisms", "acute_h0_auroc"),
+    )
+    rows: list[str] = []
+    for label, ck, mkey, auc_key in specs:
+        c_obj = rem["cohorts"][ck]
+        ad = _adaptive_arm(c_obj[mkey]["m1a_tq_monotonic_stepup"])
+        auc = ad.get(auc_key) or supp["cohorts_full_3zone_ci95"]["georgia_10k_terr_isch"]["regime_a_adaptive"][auc_key]
+        ac, ct = ad["zones"]["acute"], ad["zones"]["all_controls"]
+        n_usable = c_obj["contingency_100pct_m1a"]["n_usable_total"]
+        rows.append(
+            f"| {label} | {n_usable:,} | {ad['avg_scans']:.2f} | "
+            f"{auc['point']:.3f} ({auc['ci95'][0]:.3f}\u2013{auc['ci95'][1]:.3f}) | "
+            f"{ac['rule_out_coverage']['pct']:.1f}% ({ac['safe_t_minus']['count']}) | "
+            f"{ac['urgent_t_plus']['pct']:.1f}% | {ct['rule_in_spec_pct']:.1f}% |"
+        )
+    return rows
+
+
 def _render_cohorts_archive_rows(cv: dict[str, Any]) -> list[str]:
     specs = (
         ("ptbxl_f10", "PTB-XL Fold 10 (Germany)"),
@@ -178,7 +210,7 @@ def _render_cohorts_footnote(cv: dict[str, Any]) -> str:
     g_h0 = _sweep_auroc(cv, "Georgia 10k: Primary STE (non-BER, H0) vs Pure NSR")
     return (
         "*Separate non-combined endpoints in `artifacts/asyncwatchnet_clinical_validation.json` "
-        "(`binary_multi_specificity_sweep`, monotonic `3\u21924`-lead AUROC): "
+        "(`binary_multi_specificity_sweep`, Regime-A adaptive AUROC): "
         f"**MIMIC F9** Active Non-STE Ischemia (`H1`, `n=964`) vs. All Controls = `{m_h1:.3f}` "
         f"(Acute MI/STEMI `H0`, `n=1,380` = `{m_h0:.3f}`, vs. Pure Normal = `{m_h0_pn:.3f}`); "
         f"**PTB-XL F10** Any Acute Ischemia (`MI/ISC*`, `n=247`) vs. Pure Normal = `{p_pn:.3f}` "
@@ -188,60 +220,60 @@ def _render_cohorts_footnote(cv: dict[str, Any]) -> str:
     )
 
 
-def _render_cohorts_stress_rows(cv: dict[str, Any], rw: dict[str, Any]) -> list[str]:
-    mimic = cv["cohorts"]["mimic_f9"]
-    georgia = cv["cohorts"]["georgia_10k"]
-    bode = cv["causal_smartwatch_bode_ptbxl_f10"]
-    b_aw = bode["applewatch_serie9"]["results"]
-    b_gw = bode["samsunggalaxy6"]["results"]
-    b_fb = bode["fitbitsense2"]["results"]
-    b_wi = bode["withingsscanwatch"]["results"]
-    b_aucs = [
-        b_aw["always_4l"]["acute_h0_auroc"],
-        b_gw["always_4l"]["acute_h0_auroc"],
-        b_fb["always_4l"]["acute_h0_auroc"],
-        b_wi["always_4l"]["acute_h0_auroc"],
-    ]
-    b_covs = [
-        b_aw["regime_a_adaptive"]["acute_cov_pct"],
-        b_gw["regime_a_adaptive"]["acute_cov_pct"],
-        b_fb["regime_a_adaptive"]["acute_cov_pct"],
-        b_wi["regime_a_adaptive"]["acute_cov_pct"],
-    ]
+def _render_cohorts_stress_rows(rem: dict[str, Any], ms: dict[str, Any], rw: dict[str, Any]) -> list[str]:
+    mim_s = rem["cohorts"]["mimic_f9_full"]["adaptive_mechanisms_rolling_best_sqi"]["m1a_tq_monotonic_stepup"]
+    mim_ad = _adaptive_arm(mim_s)["zones"]
+    mim_s4 = mim_s["escalated_4l_s4"]["zones"]
+    ga_ad = _adaptive_arm(rem["cohorts"]["georgia_10k"]["primary_ste_mechanisms"]["m1a_tq_monotonic_stepup"])["zones"]
+    peric_tm = mim_ad["acute_pericarditis"]["safe_t_minus"]
+    peric_s4 = mim_s4["acute_pericarditis"]
 
-    noise = cv["motion_noise_ladder_ptbxl_f10"]
+    mono_stress = ms["ptbxl_f10_monotonic_stress"]
+    b_aw = mono_stress["applewatch_serie9"]
+    b_gw = mono_stress["samsunggalaxy6"]
+    b_fb = mono_stress["fitbitsense2"]
+    b_wi = mono_stress["withingsscanwatch"]
+    b_aucs = [b_aw["auroc"], b_gw["auroc"], b_fb["auroc"], b_wi["auroc"]]
+    b_covs = [b_aw["cov_pct"], b_gw["cov_pct"], b_fb["cov_pct"], b_wi["cov_pct"]]
+    b_fns = sum(int(x["fn"]) for x in (b_aw, b_gw, b_fb, b_wi))
+    cov_lbl = f"{min(b_covs):.1f}%" if abs(max(b_covs) - min(b_covs)) < 1e-6 else f"{min(b_covs):.1f}% to {max(b_covs):.1f}%"
+
     sj = rw["sjlife_live_apple_watch_s7_n243"]
+    cl12 = rw["wecgdb_real_ami_wearable"]["clinical_12l_cr2_cr4_n92"]
     we = rw["wecgdb_real_ami_wearable"]["real_async_wearable_wi_wiii_wcr3_wcr5_n64"]
-    pg_fw = int(we.get("polarity_guard_false_warnings", 0))
+    dropped_stemi = int(cl12["n_stemi"]) - int(we["n_stemi"])
+    dropped_pct = 100.0 * dropped_stemi / max(int(cl12["n_stemi"]), 1)
+    pg_we = (rw.get("polarity_guard_zero_shot_validation") or {}).get("wecgdb_real_ami_wearable") or {}
+    pg_fw = int(pg_we.get("real_wearable_n64_false_warn_lead_i", 0)) + int(pg_we.get("real_wearable_n64_false_warn_chest", 0))
 
     return [
         (
             "| Heart-Attack Mimic Safety | "
-            f"Acute pericarditis non-alert error {mimic['regime_a_adaptive']['pericarditis_safe_clearance_pct']:.2f}% on MIMIC F9 "
-            f"({mimic['regime_a_escalated_4l_arm']['pericarditis_safe_clearance_pct']:.1f}% on escalated 4-contact arm; "
-            f"{mimic['always_4l']['pericarditis_safe_clearance_pct']:.2f}% fixed 4-lead); "
-            f"benign early repolarization false urgent alerts {georgia['regime_a_adaptive']['ber_fa_pct']:.2f}% (Georgia) "
-            f"to {mimic['regime_a_adaptive']['ber_fa_pct']:.2f}% (MIMIC F9) |"
+            f"Acute pericarditis non-alert (`T\u2212`) error {peric_tm['pct']:.2f}% on unsampled MIMIC F9 "
+            f"(`{peric_tm['count']}/{mim_ad['acute_pericarditis']['n']}`, "
+            f"`{peric_s4['safe_t_minus']['count']}/{peric_s4['n']}` on escalated 4-lead scans); "
+            f"benign early repolarization false urgent alerts (`T+`) {ga_ad['ber']['urgent_t_plus']['pct']:.2f}% on Georgia "
+            f"(`n={ga_ad['ber']['n']}`) and {mim_ad['ber']['urgent_t_plus']['pct']:.2f}% on MIMIC F9 (`n={mim_ad['ber']['n']}`) |"
         ),
         (
             "| 4 Commercial Smartwatch Filters | "
-            f"{min(b_covs):.1f}% to {max(b_covs):.1f}% flagged for follow-up across "
+            f"{cov_lbl} non-missed coverage (`{b_fns}` false negatives) across "
             f"Apple Watch S9 (`{b_aucs[0]:.3f}`), Galaxy Watch 6 (`{b_aucs[1]:.3f}`), "
             f"Fitbit Sense 2 (`{b_aucs[2]:.3f}`), and Withings ScanWatch (`{b_aucs[3]:.3f}`; "
-            f"4L `H0` AUROC {min(b_aucs):.3f} to {max(b_aucs):.3f}) |"
+            f"Monotonic 3\u21924L AUROC {min(b_aucs):.3f} to {max(b_aucs):.3f} on PTB-XL F10) |"
         ),
         (
             "| PTB-XL F10 Motion-Noise Ladder | "
-            f"4L `H0` AUROC `{noise['clean']['always_4l']['acute_h0_auroc']:.3f}` "
-            f"(clean, {noise['clean']['regime_a_adaptive']['acute_cov_pct']:.1f}% flagged), "
-            f"`{noise['snr_12db']['always_4l']['acute_h0_auroc']:.3f}` "
-            f"(+12 dB, {noise['snr_12db']['regime_a_adaptive']['acute_cov_pct']:.1f}%), "
-            f"`{noise['snr_6db']['always_4l']['acute_h0_auroc']:.3f}` "
-            f"(+6 dB, {noise['snr_6db']['regime_a_adaptive']['acute_cov_pct']:.1f}%), "
-            f"`{noise['snr_0db']['always_4l']['acute_h0_auroc']:.3f}` "
-            f"(0 dB, {noise['snr_0db']['regime_a_adaptive']['acute_cov_pct']:.1f}%), and "
-            f"`{noise['burst_0dB_3s']['always_4l']['acute_h0_auroc']:.3f}` "
-            f"(0 dB 3 s burst, {noise['burst_0dB_3s']['regime_a_adaptive']['acute_cov_pct']:.1f}%) |"
+            f"Monotonic 3\u21924L AUROC `{mono_stress['clean_reference']['auroc']:.3f}` "
+            f"(clean, {mono_stress['clean_reference']['cov_pct']:.1f}% flagged), "
+            f"`{mono_stress['snr_12db']['auroc']:.3f}` "
+            f"(+12 dB, {mono_stress['snr_12db']['cov_pct']:.1f}%), "
+            f"`{mono_stress['snr_6db']['auroc']:.3f}` "
+            f"(+6 dB, {mono_stress['snr_6db']['cov_pct']:.1f}%), "
+            f"`{mono_stress['snr_0db']['auroc']:.3f}` "
+            f"(0 dB, {mono_stress['snr_0db']['cov_pct']:.1f}%), and "
+            f"`{mono_stress['burst_0dB_3s']['auroc']:.3f}` "
+            f"(0 dB 3 s burst, {mono_stress['burst_0dB_3s']['cov_pct']:.1f}%) |"
         ),
         (
             "| Live Human Wearables | "
@@ -249,14 +281,26 @@ def _render_cohorts_stress_rows(cv: dict[str, Any], rw: dict[str, Any]) -> list[
             f"`{sj['apple_alert_pct']:.1f}%` urgent false alerts "
             f"(`{sj['apple_alert_count'][0]}/{sj['apple_alert_count'][1]}`, "
             f"`{sj['zone_concordance_pct']:.1f}%` zone concordance); "
-            f"wECGdb real async wearable (`n=64`): post-catheterization STEMI AUROC **`{we['stemi_uni_auroc']:.3f}`** "
+            f"wECGdb post-catheterization async wearable (`n={we['n_total']}`, pre-filtered `0.5\u2013100 Hz` "
+            f"amplitude-scaled average beats; `{dropped_stemi}/{cl12['n_stemi']}` [{dropped_pct:.1f}%] STEMI patients "
+            f"lacked pre-PCI wearable capture): STEMI AUROC **`{we['stemi_uni_auroc']:.3f}`** "
             f"(`{we['stemi_cov_pct']:.1f}%` flagged, `{we['ctrl_tplus_spec_pct']:.1f}%` all-control spec., "
             f"`{we['hlth_tplus_spec_pct']:.1f}%` healthy spec., `{pg_fw}` Lead-I/chest polarity false warnings) |"
         ),
     ]
 
 
-def update_published_docs(root: Path, vt: dict[str, Any], cv: dict[str, Any], rw: dict[str, Any], *, dry_run: bool) -> None:
+def update_published_docs(
+    root: Path,
+    vt: dict[str, Any],
+    cv: dict[str, Any],
+    rw: dict[str, Any],
+    rem: dict[str, Any],
+    supp: dict[str, Any],
+    ms: dict[str, Any],
+    *,
+    dry_run: bool,
+) -> None:
     """Update README.md, docs/overview.md, and docs/cohorts.md tables from promoted JSON artifacts."""
     readme_p = root / "README.md"
     readme_new = _replace_markdown_table(
@@ -276,6 +320,11 @@ def update_published_docs(root: Path, vt: dict[str, Any], cv: dict[str, Any], rw
     cohorts_text = cohorts_p.read_text(encoding="utf-8")
     cohorts_text = _replace_markdown_table(
         cohorts_text,
+        "| Held-Out Cohort (Split) | Usable ECGs |",
+        _render_cohorts_monotonic_rows(rem, supp),
+    )
+    cohorts_text = _replace_markdown_table(
+        cohorts_text,
         "| Cohort | Evaluated ECGs |",
         _render_cohorts_archive_rows(cv),
     )
@@ -288,7 +337,7 @@ def update_published_docs(root: Path, vt: dict[str, Any], cv: dict[str, Any], rw
     cohorts_new = _replace_markdown_table(
         cohorts_text,
         "| Stress / Real-Wearable Check | Result |",
-        _render_cohorts_stress_rows(cv, rw),
+        _render_cohorts_stress_rows(rem, ms, rw),
     )
 
     if dry_run:
@@ -437,7 +486,10 @@ def promote_release(
         vt = json.loads((root / CANONICAL_ARTIFACTS_DIR / "asyncwatchnet_salinas_virtual_trial.json").read_text(encoding="utf-8"))
         cv = json.loads((root / CANONICAL_ARTIFACTS_DIR / "asyncwatchnet_clinical_validation.json").read_text(encoding="utf-8"))
         rw = json.loads((root / CANONICAL_ARTIFACTS_DIR / "asyncwatchnet_real_wearable_and_polarity_guard_audit.json").read_text(encoding="utf-8"))
-        update_published_docs(root, vt, cv, rw, dry_run=False)
+        rem = json.loads((root / CANONICAL_ARTIFACTS_DIR / "asyncwatchnet_remediation_supplement.json").read_text(encoding="utf-8"))
+        supp = json.loads((root / CANONICAL_ARTIFACTS_DIR / "asyncwatchnet_manuscript_supplement.json").read_text(encoding="utf-8"))
+        ms = json.loads((root / CANONICAL_ARTIFACTS_DIR / "asyncwatchnet_monotonic_stress_and_ablation.json").read_text(encoding="utf-8"))
+        update_published_docs(root, vt, cv, rw, rem, supp, ms, dry_run=False)
     else:
         print("[dry-run] Would update README.md, docs/overview.md, and docs/cohorts.md from promoted JSONs")
 

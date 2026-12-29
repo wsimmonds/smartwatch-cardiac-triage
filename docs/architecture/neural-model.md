@@ -17,7 +17,7 @@ flowchart TD
     X --> B4
 
     subgraph B1["Branch 1: Per-Lead Waveform Trunk (256-D)"]
-        T["4x Single-Lead SE-Inception1D Towers<br/>(t0..t3, 680k params each)<br/>+ 4x Multi-Head AttnPool1D (p0..p3)"]
+        T["4x Single-Lead SE-Inception1D Encoders<br/>(t0..t3, 680k params each)<br/>+ 4x Multi-Head AttnPool1D (p0..p3)"]
         T --> TR["Linear(1537 -> 256) + LN + SiLU + Drop(0.25)"]
     end
 
@@ -52,7 +52,7 @@ Measured directly from `AsyncWatchNetClinical(n_heads=7)` (`weights/asyncwatchne
 
 | Module | Role | Output Dim | Params (1 Seed) |
 | :--- | :--- | :---: | ---: |
-| `t0` to `t3` (4 towers) | Per-lead anti-aliased `SE-Inception1D` encoders (`stem_short_bn_eps=3e-3`, `deep_se_floor=0.25`) | `192 × T` each | `2,718,544` |
+| `t0` to `t3` (4 encoders) | Per-lead anti-aliased `SE-Inception1D` encoders (`stem_short_bn_eps=3e-3`, `deep_se_floor=0.25`) | `192 × T` each | `2,718,544` |
 | `p0` to `p3` (4 poolers) | Per-lead `MultiHeadAttnPool1D` concatenated with temporal mean pooling | `384` each | `666,256` |
 | `trunk` | Fused waveform projection (`1536 + has_lead4 -> 256`) | `256` | `394,240` |
 | `reciprocal` | `ReciprocalLeadInteractionBlock` (4-head self-attention + pairwise interactions, RMS-equilibrated) | `192` | `725,120` |
@@ -82,7 +82,7 @@ Training a single binary myocardial infarction (MI) vs. normal classifier causes
 
 ## 4. Architectural Invariants
 
-- **Strict 3-lead / 4-lead mode isolation:** On 3-lead batches (`LeadMode.ALL_3L`), tower `t3` is bypassed, `CR4` is masked out of `reciprocal` attention via `key_padding_mask`, and the 31 Lead-4-gated channels in `phys_mlp` are excluded from BatchNorm statistics.
+- **Strict 3-lead / 4-lead mode isolation:** On 3-lead batches (`LeadMode.ALL_3L`), encoder `t3` is bypassed, `CR4` is masked out of `reciprocal` attention via `key_padding_mask`, and the 31 Lead-4-gated channels in `phys_mlp` are excluded from BatchNorm statistics.
 - **Cross-branch RMS equilibration:** `reciprocal`, `beat_encoder`, and `phys_mlp` apply root-mean-square (RMS) normalization before dropout so lower-dimensional beat and physics features are not dominated by the raw waveform trunk.
 - **Modality dropout (`p = 0.15`):** During training, Branches 1 and 2 are dropped on 15% of samples, requiring the output heads to remain accurate using beat-aligned morphology and 3D-VCG features alone.
 
